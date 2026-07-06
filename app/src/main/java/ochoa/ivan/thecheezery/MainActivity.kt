@@ -3,9 +3,10 @@ package ochoa.ivan.thecheezery
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import ochoa.ivan.thecheezery.data.CombosDAO
-import ochoa.ivan.thecheezery.data.DatabaseHelper
-import ochoa.ivan.thecheezery.data.ProductsDAO
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import ochoa.ivan.thecheezery.data.database.AppDatabase
+import ochoa.ivan.thecheezery.data.repository.CheezeryRepository
 import ochoa.ivan.thecheezery.domain.Product
 import ochoa.ivan.thecheezery.navigation.CheezeryNavigation
 import ochoa.ivan.thecheezery.ui.theme.TheCheezeryTheme
@@ -15,11 +16,14 @@ import ochoa.ivan.thecheezery.viewModel.ProductViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dbHelper = DatabaseHelper(applicationContext)
-        val productsDAO = ProductsDAO(dbHelper)
-        seedProducts(productsDAO)
-        val productViewModel = ProductViewModel(productsDAO)
-        val comboViewModel = ComboViewModel(CombosDAO(dbHelper, productsDAO))
+        val repository = CheezeryRepository(AppDatabase.getInstance(applicationContext))
+        val productViewModel = ProductViewModel(repository)
+        val comboViewModel = ComboViewModel(repository)
+        lifecycleScope.launch {
+            seedProducts(repository)
+            productViewModel.refresh()
+            comboViewModel.refresh()
+        }
 
         setContent {
             TheCheezeryTheme {
@@ -28,8 +32,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun seedProducts(dao: ProductsDAO) {
-        if (dao.getAllProducts().isNotEmpty()) return
+    private suspend fun seedProducts(repository: CheezeryRepository) {
+        if (repository.productCount() > 0) return
         listOf(
             Product(name = "Americano", price = 45f, image = "americano", description = "Café intenso y aromático.", type = "Hot drinks"),
             Product(name = "Capuccino", price = 62f, image = "capuccino", description = "Espresso con leche y espuma.", type = "Hot drinks"),
@@ -43,6 +47,6 @@ class MainActivity : ComponentActivity() {
             Product(name = "Red velvet cake", price = 78f, image = "redvelvetcake", description = "Pastel suave con betún de queso.", type = "Sweets"),
             Product(name = "Blueberry cake", price = 76f, image = "blueberrycake", description = "Pastel artesanal de moras.", type = "Sweets"),
             Product(name = "Tiramisú", price = 85f, image = "tiramisu", description = "Postre italiano de café y mascarpone.", type = "Sweets")
-        ).forEach(dao::insertProduct)
+        ).forEach { repository.insertProduct(it) }
     }
 }

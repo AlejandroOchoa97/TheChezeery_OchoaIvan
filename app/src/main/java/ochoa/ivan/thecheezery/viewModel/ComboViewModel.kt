@@ -1,13 +1,15 @@
 package ochoa.ivan.thecheezery.viewModel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import ochoa.ivan.thecheezery.data.CombosDAO
+import kotlinx.coroutines.launch
+import ochoa.ivan.thecheezery.data.repository.CheezeryRepository
 import ochoa.ivan.thecheezery.domain.Combo
 import ochoa.ivan.thecheezery.domain.ComboWithProducts
 
-class ComboViewModel(private val dao: CombosDAO) : ViewModel() {
+class ComboViewModel(private val repository: CheezeryRepository) : ViewModel() {
     private val _combos = MutableStateFlow<List<ComboWithProducts>>(emptyList())
     val combos: StateFlow<List<ComboWithProducts>> = _combos
 
@@ -15,10 +17,14 @@ class ComboViewModel(private val dao: CombosDAO) : ViewModel() {
 
     fun addCombo(name: String, price: Float, productIds: List<Int>): Boolean {
         if (name.isBlank() || price <= 0 || productIds.isEmpty()) return false
-        val inserted = dao.insertCombo(Combo(name = name.trim(), price = price), productIds) != -1L
-        refresh()
-        return inserted
+        viewModelScope.launch {
+            repository.insertCombo(Combo(name = name.trim(), price = price), productIds)
+            refresh()
+        }
+        return true
     }
 
-    fun refresh() { _combos.value = dao.getAllCombosWithProducts() }
+    fun refresh() {
+        viewModelScope.launch { _combos.value = repository.getAllCombosWithProducts() }
+    }
 }
